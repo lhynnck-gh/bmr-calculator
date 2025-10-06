@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMR Calculator Pro</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; padding: 0; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState } = React;
+        const { Calculator, Activity, User, Download, HelpCircle, TrendingUp } = lucide;
+
+        function BMRCalculator() {
+          const [sex, setSex] = useState('male');
+          const [athleteType, setAthleteType] = useState('general');
+          const [units, setUnits] = useState('metric');
+          const [age, setAge] = useState('');
+          const [height, setHeight] = useState('');
+          const [weight, setWeight] = useState('');
+          const [waist, setWaist] = useState('');
+          const [hip, setHip] = useState('');
+          const [neck, setNeck] = useState('');
+          const [chest, setChest] = useState('');
+          const [thigh, setThigh] = useState('');
+          const [activityLevel, setActivityLevel] = useState('1.2');
+          const [goal, setGoal] = useState('maintenance');
+          const [dietPreference, setDietPreference] = useState('balanced');
+          const [result, setResult] = useState(null);
+          const [showGuide, setShowGuide] = useState(false);
+          const [showEmailModal, setShowEmailModal] = useState(false);
+          const [email, setEmail] = useState('');
+
+          const convertToMetric = (value, type) => {
+            if (units === 'metric') return parseFloat(value);
+            if (type === 'weight') return parseFloat(value) * 0.453592;
+            if (type === 'length') return parseFloat(value) * 2.54;
+            return parseFloat(value);
+          };
+
+          const displayUnit = (type) => {
+            if (type === 'weight') return units === 'metric' ? 'kg' : 'lbs';
+            if (type === 'length') return units === 'metric' ? 'cm' : 'in';
+            return '';
+          };
+
+          const calculateBodyFat = () => {
+            const h = convertToMetric(height, 'length');
+            const wt = convertToMetric(weight, 'weight');
+            const w = convertToMetric(waist, 'length');
+            const n = convertToMetric(neck, 'length');
+            const c = convertToMetric(chest, 'length');
+            const t = convertToMetric(thigh, 'length');
+            const hp = convertToMetric(hip, 'length');
+
+            if (athleteType === 'athlete') {
+              if (sex === 'male') {
+                return 495 / (1.0324 - 0.19077 * Math.log10(w - n) + 0.15456 * Math.log10(h)) - 450;
+              } else {
+                return 495 / (1.29579 - 0.35004 * Math.log10(w + hp - n) + 0.22100 * Math.log10(h)) - 450;
+              }
+            } else {
+              if (sex === 'male') {
+                const abdominal = w;
+                const sum = abdominal + n + c + t;
+                const avg = sum / 4;
+                const bodyDensity = 1.10938 - (0.0008267 * avg) + (0.0000016 * avg * avg) - (0.0002574 * parseFloat(age));
+                return (495 / bodyDensity) - 450;
+              } else {
+                const sum = n + c + w + hp + t;
+                const avg = sum / 5;
+                const bodyDensity = 1.0994921 - (0.0009929 * avg) + (0.0000023 * avg * avg) - (0.0001392 * parseFloat(age));
+                return (495 / bodyDensity) - 450;
+              }
+            }
+          };
+
+          const getBodyFatCategory = (bf, sex) => {
+            if (sex === 'male') {
+              if (bf < 6) return { category: 'Essential Fat', color: 'bg-red-100 text-red-700' };
+              if (bf < 14) return { category: 'Athletic', color: 'bg-green-100 text-green-700' };
+              if (bf < 18) return { category: 'Fitness', color: 'bg-blue-100 text-blue-700' };
+              if (bf < 25) return { category: 'Acceptable', color: 'bg-yellow-100 text-yellow-700' };
+              return { category: 'Obese', color: 'bg-red-100 text-red-700' };
+            } else {
+              if (bf < 14) return { category: 'Essential Fat', color: 'bg-red-100 text-red-700' };
+              if (bf < 21) return { category: 'Athletic', color: 'bg-green-100 text-green-700' };
+              if (bf < 25) return { category: 'Fitness', color: 'bg-blue-100 text-blue-700' };
+              if (bf < 32) return { category: 'Acceptable', color: 'bg-yellow-100 text-yellow-700' };
+              return { category: 'Obese', color: 'bg-red-100 text-red-700' };
+            }
+          };
+
+          const calculateLeanBodyMass = (totalWeight, bodyFatPercent) => {
+            return totalWeight * (1 - bodyFatPercent / 100);
+          };
+
+          const calculateBMR = () => {
+            const w = convertToMetric(weight, 'weight');
+            const h = convertToMetric(height, 'length');
+            const a = parseFloat(age);
+            
+            const bodyFat = calculateBodyFat();
+            const leanMass = calculateLeanBodyMass(w, bodyFat);
+
+            if (athleteType === 'general') {
+              let baseBMR;
+              if (sex === 'male') {
+                baseBMR = 10 * w + 6.25 * h - 5 * a + 5;
+              } else {
+                baseBMR = 10 * w + 6.25 * h - 5 * a - 161;
+              }
+              const leanMassRatio = leanMass / w;
+              const adjustment = (leanMassRatio - 0.75) * 0.05;
+              return baseBMR * (1 + adjustment);
+            } else {
+              return 370 + (21.6 * leanMass);
+            }
+          };
+
+          const getMacros = (calories, goal, diet) => {
+            let proteinPercent, fatPercent, carbPercent;
+            
+            if (diet === 'balanced') {
+              if (goal === 'loss') {
+                proteinPercent = 0.30; fatPercent = 0.30; carbPercent = 0.40;
+              } else if (goal === 'gain') {
+                proteinPercent = 0.25; fatPercent = 0.25; carbPercent = 0.50;
+              } else {
+                proteinPercent = 0.25; fatPercent = 0.30; carbPercent = 0.45;
+              }
+            } else if (diet === 'low-carb') {
+              proteinPercent = 0.35; fatPercent = 0.45; carbPercent = 0.20;
+            } else if (diet === 'high-protein') {
+              proteinPercent = 0.40; fatPercent = 0.25; carbPercent = 0.35;
+            } else if (diet === 'keto') {
+              proteinPercent = 0.25; fatPercent = 0.70; carbPercent = 0.05;
+            } else {
+              proteinPercent = 0.20; fatPercent = 0.30; carbPercent = 0.50;
+            }
+
+            return {
+              protein: Math.round((calories * proteinPercent) / 4),
+              fat: Math.round((calories * fatPercent) / 9),
+              carbs: Math.round((calories * carbPercent) / 4)
+            };
+          };
+
+          const handleCalculate = () => {
+            if (!age || !height || !weight) {
+              alert('Please fill in age, height, and weight');
+              return;
+            }
+
+            if (!waist || !neck || !chest || !thigh || (sex === 'female' && !hip)) {
+              alert('Please fill in all body girth measurements');
+              return;
+            }
+
+            const bmr = calculateBMR();
+            const bodyFat = calculateBodyFat();
+            const leanMass = calculateLeanBodyMass(convertToMetric(weight, 'weight'), bodyFat);
+            const tdee = bmr * parseFloat(activityLevel);
+            
+            let targetCalories = tdee;
+            if (goal === 'loss') targetCalories = tdee - 500;
+            if (goal === 'gain') targetCalories = tdee + 300;
+            
+            const macros = getMacros(targetCalories, goal, dietPreference);
+            const bfCategory = getBodyFatCategory(bodyFat, sex);
+
+            setResult({
+              bmr: Math.round(bmr),
+              tdee: Math.round(tdee),
+              targetCalories: Math.round(targetCalories),
+              bodyFat: bodyFat.toFixed(1),
+              bfCategory: bfCategory,
+              leanMass: leanMass.toFixed(1),
+              macros: macros,
+              method: athleteType === 'general' ? 'Mifflin-St Jeor (Adjusted)' : 'Katch-McArdle'
+            });
+          };
+
+          const generatePDF = () => {
+            if (!email) {
+              alert('Please enter your email address');
+              return;
+            }
+
+            console.log('Email captured:', email);
+            alert(`Results will be sent to ${email}!\n\nIn production, this would generate and email a PDF with your complete results.`);
+            setShowEmailModal(false);
+            setEmail('');
+          };
+
+          const activityLevels = [
+            { value: '1.2', label: 'Sedentary', desc: 'Desk job, little to no exercise' },
+            { value: '1.375', label: 'Light Activity', desc: 'Desk job with light walking, exercise 1-3 days/week' },
+            { value: '1.45', label: 'Light-Moderate', desc: 'Standing job, light exercise 3-4 days/week' },
+            { value: '1.55', label: 'Moderate Activity', desc: 'Active lifestyle, exercise 3-5 days/week' },
+            { value: '1.65', label: 'Moderate-High', desc: 'Active job, exercise 5-6 days/week' },
+            { value: '1.725', label: 'Very Active', desc: 'Physical job or intense training 6-7 days/week' },
+            { value: '1.8', label: 'Very Active+', desc: 'Physical job + daily intense training' },
+            { value: '1.9', label: 'Extra Active', desc: 'Very physical job + 2x/day intense workouts' },
+            { value: '2.0', label: 'Professional Athlete', desc: 'Elite athlete, multiple daily training sessions' },
+            { value: '2.2', label: 'Elite/Ultra-endurance', desc: 'Ultra-endurance athlete, extreme training volume' }
+          ];
+
+          return React.createElement('div', { className: "min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4" },
+            // Rest of your component JSX here - I'll continue in next message due to length
+          );
+        }
+
+        ReactDOM.render(React.createElement(BMRCalculator), document.getElementById('root'));
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</body>
+</html>
